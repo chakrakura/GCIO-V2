@@ -1,0 +1,296 @@
+{% extends "client_portal/base_client.html" %}
+
+{% block title %}Home{% endblock %}
+
+{% block breadcrumb %}Home &middot; your morning briefing{% endblock %}
+
+{% block extra_head %}
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  .ed-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ed-clamp-3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .ed-chip { display: inline-flex; padding: 3px 8px; border-radius: 4px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; background: #eff6ff; color: #1e40af; }
+  .dark .ed-chip { background: rgba(30,58,138,0.35); color: #bfdbfe; }
+</style>
+{% endblock %}
+
+{% block content %}
+{# ---------- Header: greeting + asset-class switch ---------- #}
+<div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-7">
+  <div>
+    <div class="text-[12px] tracking-wider font-bold text-gray-400 dark:text-gray-500 mb-2 uppercase">{% now "l, j F Y" %} &middot; London {% now "H:i" %}</div>
+    <h1 class="font-serif font-bold text-[34px] leading-tight text-blue-900 dark:text-blue-300">Good {{ greeting }}, {{ request.user.first_name|default:request.user.username }}.</h1>
+    <p class="text-gray-500 dark:text-gray-400 text-[15px] mt-1">
+      {% if new_since_login %}{{ new_since_login }} new piece{{ new_since_login|pluralize }} since you last logged in.{% else %}Welcome back — here's what's new on the portal.{% endif %}
+    </p>
+  </div>
+  {% if asset_class_filters %}
+  <div class="lg:text-right">
+    <div class="text-[10.5px] tracking-[0.16em] font-bold text-gray-400 dark:text-gray-500 uppercase mb-2">Show research for</div>
+    <nav class="inline-flex flex-wrap gap-1 p-1 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+      <a href="{% url 'client_home' %}" class="px-3 py-1.5 rounded-lg text-[13px] font-semibold {% if not selected_asset_class %}bg-blue-900 text-white{% else %}text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700{% endif %}">All</a>
+      {% for ac in asset_class_filters %}
+      <a href="?asset_class={{ ac.id }}" class="px-3 py-1.5 rounded-lg text-[13px] font-semibold {% if selected_asset_class == ac.id|stringformat:'s' %}bg-blue-900 text-white{% else %}text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700{% endif %}">{{ ac.name }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+  {% endif %}
+</div>
+
+{# ---------- Lead report + yield chart ---------- #}
+{% if lead %}
+<section class="relative bg-white dark:bg-gray-800 border border-blue-200 dark:border-blue-900/60 rounded-2xl overflow-hidden mb-5">
+  <div class="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-900 via-blue-700 to-blue-400"></div>
+  <div class="grid grid-cols-1 {% if hero_chart %}lg:grid-cols-[1.75fr_1fr]{% endif %}">
+    <div class="p-7 sm:p-9">
+      <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-widest mb-4">
+        {% if lead.publication_type %}<span class="w-1.5 h-1.5 rounded-full {{ lead.dot_color }}"></span><span class="{{ lead.label_color }}">{{ lead.publication_type.name }}</span><span class="text-gray-300">&middot;</span>{% endif %}
+        <span class="text-gray-500 dark:text-gray-400">{{ lead.published_at|date:"j M Y" }}</span><span class="text-gray-300">&middot;</span>
+        <span class="text-gray-500 dark:text-gray-400">{{ lead.reading_minutes }} min</span>
+      </div>
+      <a href="{% url 'client_report_detail' lead.id %}" class="block font-serif font-bold text-[38px] sm:text-[46px] leading-[1.08] text-blue-900 dark:text-blue-300 hover:underline decoration-2 underline-offset-4">{{ lead.title|default:"Untitled report" }}</a>
+      {% if lead.author %}
+      <div class="flex items-center gap-2 mt-5 text-[13.5px] text-gray-500 dark:text-gray-400">
+        <span class="w-6 h-6 rounded-full bg-blue-50 dark:bg-blue-900/40 text-blue-900 dark:text-blue-200 border border-blue-100 dark:border-blue-800 flex items-center justify-center text-[10px] font-bold">{{ lead.author.first_name|slice:":1"|default:lead.author.username|slice:":1"|upper }}</span>
+        {{ lead.author.get_full_name|default:lead.author.username }} &middot; {{ lead.page_count }} page{{ lead.page_count|pluralize }} &middot; {{ lead.reading_minutes }} min
+      </div>
+      {% endif %}
+      <div class="flex items-center gap-2.5 mt-7">
+        <a href="{% url 'client_report_detail' lead.id %}" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-blue-900 hover:bg-blue-950 text-white text-[13.5px] font-bold">
+          Read report <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </a>
+        <span class="inline-flex items-center justify-center w-10 h-10 rounded-lg border border-gray-200 dark:border-gray-600 text-gray-500">
+          {% include 'client_portal/partials/bookmark_button.html' with report=lead %}
+        </span>
+      </div>
+    </div>
+    {% if hero_chart %}
+    <div class="p-7 sm:p-8 bg-slate-50/80 dark:bg-gray-900/40 border-t lg:border-t-0 lg:border-l border-gray-200 dark:border-gray-700">
+      <div class="text-[10.5px] tracking-[0.16em] font-bold text-gray-500 dark:text-gray-400 uppercase">{{ hero_chart.label }}</div>
+      <div class="flex items-baseline gap-2 mt-2 mb-4">
+        <span class="font-serif font-bold text-[34px] text-blue-900 dark:text-blue-300">{{ hero_chart.value }}</span>
+        <span class="text-[13px] font-bold {% if hero_chart.change|slice:':1' == '-' %}text-red-600{% else %}text-green-600{% endif %}">{{ hero_chart.change }}</span>
+      </div>
+      <svg viewBox="0 0 {{ hero_chart.width }} {{ hero_chart.height }}" class="w-full h-auto">
+        {% for label, y in hero_chart.gridlines %}
+        <line x1="{{ hero_chart.pad_left }}" x2="{{ hero_chart.width }}" y1="{{ y }}" y2="{{ y }}" stroke="#e5e7eb" stroke-width="1"/>
+        <text x="0" y="{{ y|add:4 }}" font-size="10" fill="#9ca3af">{{ label }}</text>
+        {% endfor %}
+        <polygon points="{{ hero_chart.pad_left }},{{ hero_chart.plot_top|add:hero_chart.plot_height }} {{ hero_chart.points }} {{ hero_chart.last_x }},{{ hero_chart.plot_top|add:hero_chart.plot_height }}" fill="#1e3a8a" fill-opacity="0.07"/>
+        <line x1="{{ hero_chart.pad_left }}" x2="{{ hero_chart.width }}" y1="{{ hero_chart.threshold_y }}" y2="{{ hero_chart.threshold_y }}" stroke="#ef4444" stroke-width="1.25" stroke-dasharray="4 3"/>
+        <polyline points="{{ hero_chart.points }}" fill="none" stroke="#1e3a8a" stroke-width="2"/>
+        <circle cx="{{ hero_chart.last_x }}" cy="{{ hero_chart.last_y }}" r="3.5" fill="#1e3a8a"/>
+      </svg>
+      <div class="text-[11.5px] text-gray-400 italic font-serif mt-2">{{ hero_chart.caption }}</div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{% if secondary %}
+<div class="grid grid-cols-1 md:grid-cols-2 gap-5 mb-9">
+  {% for report in secondary %}
+  <article class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-6">
+    <div class="flex items-start justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-widest">
+        {% if report.publication_type %}<span class="w-1.5 h-1.5 rounded-full {{ report.dot_color }}"></span><span class="{{ report.label_color }}">{{ report.publication_type.name }}</span><span class="text-gray-300">&middot;</span>{% endif %}
+        <span class="text-gray-500 dark:text-gray-400">{{ report.published_at|date:"j M Y" }}</span><span class="text-gray-300">&middot;</span>
+        <span class="text-gray-500 dark:text-gray-400">{{ report.reading_minutes }} min</span>
+      </div>
+      {% include 'client_portal/partials/bookmark_button.html' with report=report extra_class="text-gray-300 hover:text-blue-600" %}
+    </div>
+    <a href="{% url 'client_report_detail' report.id %}" class="block font-serif font-bold text-[19px] leading-snug text-blue-900 dark:text-blue-300 hover:underline mt-3">{{ report.title|default:"Untitled report" }}</a>
+    {% if report.description %}<p class="ed-clamp-2 text-[14px] leading-relaxed text-gray-600 dark:text-gray-400 mt-2">{{ report.description }}</p>{% endif %}
+  </article>
+  {% endfor %}
+</div>
+{% endif %}
+{% endif %}
+
+{# ---------- Special reports band ---------- #}
+{% if special_reports %}
+<section class="grid grid-cols-1 lg:grid-cols-[230px_1fr] rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 mb-10">
+  <div class="bg-blue-900 dark:bg-blue-950 text-white p-6 flex flex-col">
+    <div class="flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-blue-100"><span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>Special reports</div>
+    <div class="font-serif font-bold text-[26px] leading-tight mt-2">{{ special_type.display_name }}</div>
+    <p class="text-[13.5px] leading-relaxed text-blue-100/90 mt-3">{{ special_blurb }}</p>
+    <a href="{% url 'client_exclusive_reports' %}" class="mt-auto pt-6 inline-flex items-center gap-1.5 text-[13px] font-bold text-white hover:underline">All special reports <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg></a>
+  </div>
+  {% with n=special_reports|length %}
+  <div class="grid grid-cols-1 {% if n >= 2 %}sm:grid-cols-2{% endif %} {% if n == 3 %}xl:grid-cols-3{% elif n >= 4 %}xl:grid-cols-4{% endif %} divide-y sm:divide-y-0 sm:divide-x divide-gray-200 dark:divide-gray-700">
+    {% for report in special_reports %}
+    <article class="p-5 flex flex-col">
+      <div class="text-[12px] font-bold text-red-600">{{ forloop.counter|stringformat:"02d" }}</div>
+      <div class="text-[10.5px] font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400 mt-2">{{ report.get_content_type_display }} &middot; {{ report.published_at|date:"j M Y" }}</div>
+      <a href="{% url 'client_report_detail' report.id %}" class="font-serif font-bold text-[16.5px] leading-snug text-blue-900 dark:text-blue-300 hover:underline mt-2">{{ report.title|default:"Untitled report" }}</a>
+      {% if report.description %}<p class="ed-clamp-3 text-[13px] leading-relaxed text-gray-600 dark:text-gray-400 mt-2">{{ report.description }}</p>{% endif %}
+      <div class="mt-auto pt-4 flex items-center justify-between text-[12px] text-gray-500 dark:text-gray-400">
+        <span>{% if report.author %}{{ report.author.get_full_name|default:report.author.username }} &middot; {% endif %}{{ report.reading_minutes }} min</span>
+        {% include 'client_portal/partials/bookmark_button.html' with report=report extra_class="text-gray-300 hover:text-blue-600" %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% endwith %}
+</section>
+{% endif %}
+
+{# ---------- This week / Beyond the week ---------- #}
+{% if this_week_days or annual or quarterly or monthly %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-10 items-start">
+  {% if this_week_days %}
+  <section>
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="font-serif font-bold text-[21px] text-blue-900 dark:text-blue-300 flex items-center gap-3"><span class="w-1 h-6 bg-blue-600 rounded-full"></span>This week</h2>
+      <a href="{% url 'client_publications' %}" class="text-[13px] font-bold text-blue-800 dark:text-blue-300 hover:underline inline-flex items-center gap-1">Daily &amp; weekly <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg></a>
+    </div>
+    <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden">
+      {% for group in this_week_days %}
+      <div class="px-5 py-2 bg-gray-50 dark:bg-gray-900/40 border-b border-gray-200 dark:border-gray-700 {% if not forloop.first %}border-t{% endif %} text-[10.5px] font-bold uppercase tracking-[0.16em] text-gray-500 dark:text-gray-400">{{ group.day|date:"l j F" }}</div>
+      {% for report in group.reports %}
+      <article class="px-5 py-4 {% if not forloop.last %}border-b border-gray-100 dark:border-gray-700/60{% endif %}">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-widest">
+            <span class="w-1.5 h-1.5 rounded-full {{ report.dot_color }}"></span><span class="{{ report.label_color }}">{{ report.publication_type.name }}</span><span class="text-gray-300">&middot;</span><span class="text-gray-500 dark:text-gray-400">{{ report.reading_minutes }} min</span>
+          </div>
+          {% include 'client_portal/partials/bookmark_button.html' with report=report extra_class="text-gray-300 hover:text-blue-600" %}
+        </div>
+        <a href="{% url 'client_report_detail' report.id %}" class="block font-serif font-bold text-[16px] text-blue-900 dark:text-blue-300 hover:underline mt-1.5">{{ report.title|default:"Untitled report" }}</a>
+        {% if report.description %}<p class="ed-clamp-2 text-[13.5px] leading-relaxed text-gray-600 dark:text-gray-400 mt-1">{{ report.description }}</p>{% endif %}
+        {% if report.asset_classes.all %}
+        <div class="flex flex-wrap gap-1.5 mt-2.5">{% for ac in report.asset_classes.all %}<span class="ed-chip">{{ ac.name }}</span>{% endfor %}</div>
+        {% endif %}
+      </article>
+      {% endfor %}
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if annual or quarterly or monthly %}
+  <section>
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="font-serif font-bold text-[21px] text-blue-900 dark:text-blue-300 flex items-center gap-3"><span class="w-1 h-6 bg-blue-600 rounded-full"></span>Beyond the week</h2>
+      <a href="{% url 'client_archive' %}" class="text-[13px] font-bold text-blue-800 dark:text-blue-300 hover:underline inline-flex items-center gap-1">Browse archive <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 18 6-6-6-6"/></svg></a>
+    </div>
+
+    {% if annual %}
+    <article class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-5 mb-4 flex gap-5">
+      <a href="{% url 'client_report_detail' annual.id %}" class="shrink-0 w-[118px] h-[150px] rounded-lg bg-gradient-to-br from-blue-900 via-blue-700 to-blue-400 text-white p-3 flex flex-col shadow-md">
+        <span class="text-[9px] font-bold tracking-[0.16em]">GCIO</span>
+        <span class="font-serif font-bold text-[30px] leading-none mt-auto">{{ annual.published_at|date:"Y" }}</span>
+        <span class="text-[8.5px] font-bold uppercase tracking-widest mt-1 leading-tight">Annual<br>Outlook</span>
+        <span class="text-[9px] font-semibold mt-3 opacity-90">{{ annual.get_content_type_display }} &middot; {{ annual.reading_minutes }} min</span>
+      </a>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-widest"><span class="w-1.5 h-1.5 rounded-full {{ annual.dot_color }}"></span><span class="text-gray-700 dark:text-gray-300">{{ annual.publication_type.name }}</span><span class="text-gray-300">&middot;</span><span class="text-gray-500 dark:text-gray-400">{{ annual.published_at|date:"j M Y" }}</span></div>
+          {% include 'client_portal/partials/bookmark_button.html' with report=annual extra_class="text-gray-300 hover:text-blue-600" %}
+        </div>
+        <a href="{% url 'client_report_detail' annual.id %}" class="block font-serif font-bold text-[19px] leading-snug text-blue-900 dark:text-blue-300 hover:underline mt-1.5">{{ annual.title|default:"Untitled report" }}</a>
+        {% if annual.description %}<p class="ed-clamp-3 text-[13.5px] leading-relaxed text-gray-600 dark:text-gray-400 mt-1.5">{{ annual.description }}</p>{% endif %}
+        {% if annual.asset_classes.all %}<div class="flex flex-wrap gap-1.5 mt-2.5">{% for ac in annual.asset_classes.all %}<span class="ed-chip">{{ ac.name }}</span>{% endfor %}</div>{% endif %}
+        <a href="{% url 'client_report_detail' annual.id %}" class="inline-flex items-center gap-1.5 mt-3 px-3.5 py-1.5 rounded-lg bg-blue-900 text-white text-[12.5px] font-bold hover:bg-blue-950">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>Read
+        </a>
+      </div>
+    </article>
+    {% endif %}
+
+    {% if quarterly or monthly %}
+    <div class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden">
+      {% if quarterly %}
+      <div class="px-5 py-2.5 bg-gray-50 dark:bg-gray-900/40 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+        <span class="flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-400"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>{{ quarterly.0.publication_type.name }}</span>
+        <a href="{% url 'client_publication_series' 'quarterly-review' %}" class="text-[12px] font-bold text-blue-800 dark:text-blue-300 hover:underline">View all &rsaquo;</a>
+      </div>
+      {% for report in quarterly %}
+      <article class="px-5 py-4 flex gap-4 border-b border-gray-100 dark:border-gray-700/60">
+        <a href="{% url 'client_report_detail' report.id %}" class="shrink-0 w-[52px] h-[64px] rounded-md bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 p-1.5 flex flex-col text-emerald-800 dark:text-emerald-300">
+          <span class="text-[7px] font-bold tracking-widest">GCIO</span>
+          <span class="font-serif font-bold text-[17px] leading-none mt-auto">Q{{ report.quarter }}</span>
+          <span class="text-[8px] font-semibold">{{ report.published_at|date:"Y" }}</span>
+        </a>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-start justify-between gap-3">
+            <div class="text-[10.5px] font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400">{{ report.get_content_type_display }} &middot; {{ report.published_at|date:"j M Y" }} &middot; {{ report.reading_minutes }} min</div>
+            {% include 'client_portal/partials/bookmark_button.html' with report=report extra_class="text-gray-300 hover:text-blue-600" %}
+          </div>
+          <a href="{% url 'client_report_detail' report.id %}" class="block font-serif font-bold text-[15.5px] text-blue-900 dark:text-blue-300 hover:underline mt-1">{{ report.title|default:"Untitled report" }}</a>
+          {% if report.description %}<p class="ed-clamp-2 text-[13px] text-gray-600 dark:text-gray-400 mt-1">{{ report.description }}</p>{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+      {% endif %}
+      {% if monthly %}
+      <div class="px-5 py-2.5 bg-gray-50 dark:bg-gray-900/40 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+        <span class="flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-purple-700 dark:text-purple-400"><span class="w-1.5 h-1.5 rounded-full bg-purple-500"></span>{{ monthly.0.publication_type.name }}</span>
+        <a href="{% url 'client_publication_series' 'monthly-digest' %}" class="text-[12px] font-bold text-blue-800 dark:text-blue-300 hover:underline">View all &rsaquo;</a>
+      </div>
+      {% for report in monthly %}
+      <article class="px-5 py-4 flex gap-4 {% if not forloop.last %}border-b border-gray-100 dark:border-gray-700/60{% endif %}">
+        <a href="{% url 'client_report_detail' report.id %}" class="shrink-0 w-[52px] h-[64px] rounded-md bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-800 p-1.5 flex flex-col text-purple-800 dark:text-purple-300">
+          <span class="text-[7px] font-bold tracking-widest">GCIO</span>
+          <span class="font-serif font-bold text-[16px] leading-none mt-auto">{{ report.published_at|date:"M" }}</span>
+          <span class="text-[8px] font-semibold">{{ report.published_at|date:"Y" }}</span>
+        </a>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-start justify-between gap-3">
+            <div class="text-[10.5px] font-bold uppercase tracking-widest text-gray-500 dark:text-gray-400">{{ report.get_content_type_display }} &middot; {{ report.published_at|date:"j M Y" }} &middot; {{ report.reading_minutes }} min</div>
+            {% include 'client_portal/partials/bookmark_button.html' with report=report extra_class="text-gray-300 hover:text-blue-600" %}
+          </div>
+          <a href="{% url 'client_report_detail' report.id %}" class="block font-serif font-bold text-[15.5px] text-blue-900 dark:text-blue-300 hover:underline mt-1">{{ report.title|default:"Untitled report" }}</a>
+          {% if report.description %}<p class="ed-clamp-2 text-[13px] text-gray-600 dark:text-gray-400 mt-1">{{ report.description }}</p>{% endif %}
+        </div>
+      </article>
+      {% endfor %}
+      {% endif %}
+    </div>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endif %}
+
+{# ---------- Saved for later / Trending topics ---------- #}
+{% if saved_for_later or trending_topics %}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-4 items-start">
+  <section>
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="font-serif font-bold text-[21px] text-blue-900 dark:text-blue-300 flex items-center gap-3"><span class="w-1 h-6 bg-blue-600 rounded-full"></span>Saved for later</h2>
+      <a href="{% url 'client_saved_reports' %}" class="text-[13px] font-bold text-blue-800 dark:text-blue-300 hover:underline">All saved &rsaquo;</a>
+    </div>
+    {% if saved_for_later %}
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {% for report in saved_for_later %}
+      <a href="{% url 'client_report_detail' report.id %}" class="block bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-2xl p-4 hover:border-blue-300">
+        <div class="flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-widest"><span class="w-1.5 h-1.5 rounded-full {{ report.dot_color }}"></span><span class="{{ report.label_color }}">{{ report.publication_type.name }}</span></div>
+        <div class="font-serif font-bold text-[15px] leading-snug text-blue-900 dark:text-blue-300 mt-2 ed-clamp-2">{{ report.title|default:"Untitled report" }}</div>
+        <div class="text-[12px] text-gray-500 dark:text-gray-400 mt-3">{{ report.published_at|date:"j M Y" }} &middot; {{ report.reading_minutes }} min read</div>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="bg-white dark:bg-gray-800 border border-dashed border-gray-300 dark:border-gray-600 rounded-2xl p-5 text-[13px] text-gray-500 dark:text-gray-400">Bookmark any report and it will wait for you here.</div>
+    {% endif %}
+  </section>
+
+  <section>
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="font-serif font-bold text-[21px] text-blue-900 dark:text-blue-300 flex items-center gap-3"><span class="w-1 h-6 bg-blue-600 rounded-full"></span>Trending topics</h2>
+      <a href="{% url 'client_tagged_insights' %}" class="text-[13px] font-bold text-blue-800 dark:text-blue-300 hover:underline">All topics &rsaquo;</a>
+    </div>
+    {% if trending_topics %}
+    <div class="flex flex-wrap gap-2.5">
+      {% for topic in trending_topics %}
+      <a href="{% url 'client_tagged_insights' %}?tag={{ topic.id }}" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-blue-300 text-[13.5px] font-bold text-blue-900 dark:text-blue-300">{{ topic.name }} <span class="text-[11.5px] font-medium text-gray-400">{{ topic.piece_count }} piece{{ topic.piece_count|pluralize }}</span></a>
+      {% endfor %}
+    </div>
+    <p class="text-[11.5px] text-gray-400 dark:text-gray-500 mt-3">Most-tagged themes across GCIO research, {% if trending_is_recent %}last 30 days{% else %}last 12 months{% endif %}.</p>
+    {% else %}
+    <div class="text-[13px] text-gray-400 dark:text-gray-500">No tagged research yet.</div>
+    {% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}

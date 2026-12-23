@@ -80,7 +80,7 @@
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8Z"/><circle cx="12" cy="12" r="3"/></svg>
           View {{ preview_label }}
         </button>
-        {% if reader_file %}
+        {% if reader_file and can_download %}
         <a href="{{ reader_file.url }}" download class="inline-flex items-center gap-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg px-[18px] py-2.5 text-sm font-semibold cursor-pointer">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           Download {% if preview_label == 'Presentation' %}PPTX{% else %}PDF{% endif %}
@@ -93,7 +93,7 @@
           <div class="flex items-center justify-between px-5 py-3.5 border-b border-gray-200 dark:border-gray-700 shrink-0">
             <div id="pdf-viewer-title" class="text-[14px] font-semibold text-gray-900 dark:text-gray-100 truncate"></div>
             <div class="flex items-center gap-1.5">
-              {% if reader_file %}
+              {% if reader_file and can_download %}
               <a href="{{ reader_file.url }}" download class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-900 hover:bg-blue-950 text-white transition-colors cursor-pointer shadow-2xs mr-1" title="Download original file">
                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 <span>Download {% if preview_label == 'Presentation' %}PPTX{% else %}PDF{% endif %}</span>
@@ -110,6 +110,13 @@
             </div>
           </div>
           <iframe id="pdf-viewer-frame" class="flex-1 w-full bg-gray-100 dark:bg-gray-900" src="" title="PDF preview"></iframe>
+          {% if not can_download %}
+          {# Read-only viewer: pages drawn with pdf.js, so the browser's own PDF toolbar (download / print) never appears. #}
+          <div id="pdf-viewer-pages" class="hidden flex-1 w-full overflow-auto bg-gray-100 dark:bg-gray-900 p-4 select-none" oncontextmenu="return false;">
+            <div id="pdf-viewer-pages-loading" class="text-center text-sm text-gray-500 dark:text-gray-400 py-16">Loading&hellip;</div>
+          </div>
+          <style>@media print { #pdf-viewer-modal { display: none !important; } }</style>
+          {% endif %}
 
           <div id="pdf-play-stage" class="hidden absolute inset-0 bg-black items-center justify-center">
             <canvas id="pdf-play-canvas"></canvas>
@@ -133,10 +140,12 @@
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 4h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2Z"/><path d="M22 4h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7Z"/></svg>
           View Presentation
         </button>
+        {% if can_download %}
         <a href="{{ report.file_upload.url }}" download class="inline-flex items-center gap-2 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-lg px-[18px] py-2.5 text-sm font-semibold">
           <svg class="w-4 h-4 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
           Download PPTX
         </a>
+        {% endif %}
       </div>
 
       <div id="ppt-viewer-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 sm:p-8">
@@ -154,16 +163,20 @@
         </div>
       </div>
     {% elif report.file_upload %}
+      {% if can_download %}
       <a href="{{ report.file_upload.url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 bg-blue-900 hover:bg-blue-950 text-white rounded-lg px-[18px] py-2.5 text-sm font-semibold">
         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
         Download document
       </a>
+      {% else %}
+      <div class="inline-flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">Downloads are not enabled for your account. Please contact your GCIO representative.</div>
+      {% endif %}
     {% endif %}
   </div>
 {% endblock %}
 
 {% block extra_scripts %}
-{% if preview_label == 'Presentation' %}
+{% if preview_label == 'Presentation' or preview_pdf_url and not can_download %}
 <script src="{% static 'client_portal/vendor/pdfjs/pdf.min.js' %}"></script>
 <script>pdfjsLib.GlobalWorkerOptions.workerSrc = "{% static 'client_portal/vendor/pdfjs/pdf.worker.min.js' %}";</script>
 {% endif %}
@@ -184,6 +197,43 @@
     const prevBtn = document.getElementById('pdf-play-prev');
     const nextBtn = document.getElementById('pdf-play-next');
     const pageIndicator = document.getElementById('pdf-play-page-indicator');
+    const canDownload = {{ can_download|yesno:"true,false" }};
+    const pagesEl = document.getElementById('pdf-viewer-pages');
+    let pagesRenderId = 0;
+
+    // Read-only mode: draw every page onto a canvas inside our own viewer.
+    function renderReadOnlyPages() {
+      const renderId = ++pagesRenderId;
+      pagesEl.innerHTML = '<div class="text-center text-sm text-gray-500 dark:text-gray-400 py-16">Loading&hellip;</div>';
+      pagesEl.classList.remove('hidden');
+      pdfjsLib.getDocument(btn.dataset.pdfUrl).promise.then(async (doc) => {
+        if (renderId !== pagesRenderId) return;
+        pagesEl.innerHTML = '';
+        const width = Math.min(pagesEl.clientWidth - 32, 1100);
+        const ratio = window.devicePixelRatio || 1;
+        for (let n = 1; n <= doc.numPages; n++) {
+          const page = await doc.getPage(n);
+          if (renderId !== pagesRenderId) return;
+          const unscaled = page.getViewport({ scale: 1 });
+          const viewport = page.getViewport({ scale: (width / unscaled.width) * ratio });
+          const c = document.createElement('canvas');
+          c.width = viewport.width;
+          c.height = viewport.height;
+          c.style.width = (viewport.width / ratio) + 'px';
+          c.className = 'block mx-auto mb-4 bg-white shadow';
+          pagesEl.appendChild(c);
+          await page.render({ canvasContext: c.getContext('2d'), viewport }).promise;
+        }
+      });
+    }
+
+    function showDocumentView() {
+      if (canDownload) {
+        frame.classList.remove('hidden');
+      } else {
+        pagesEl.classList.remove('hidden');
+      }
+    }
 
     const totalPages = parseInt(panel.dataset.totalPages, 10) || 0;
     let currentPage = 1;
@@ -230,6 +280,7 @@
     function enterPlayMode() {
       inPlayMode = true;
       frame.classList.add('hidden');
+      if (pagesEl) pagesEl.classList.add('hidden');
       playStage.classList.remove('hidden');
       playStage.classList.add('flex');
       playControls.classList.remove('hidden');
@@ -248,7 +299,7 @@
       playStage.classList.remove('flex');
       playControls.classList.add('hidden');
       playControls.classList.remove('flex');
-      frame.classList.remove('hidden');
+      showDocumentView();
     }
 
     function openViewer(play) {
@@ -257,8 +308,11 @@
       document.body.style.overflow = 'hidden';
       if (play) {
         enterPlayMode();
-      } else {
+      } else if (canDownload) {
         frame.src = btn.dataset.pdfUrl + '#toolbar=0&navpanes=1';
+      } else {
+        frame.classList.add('hidden');
+        renderReadOnlyPages();
       }
     }
 
@@ -267,6 +321,11 @@
       exitPlayMode();
       modal.classList.add('hidden');
       frame.src = '';
+      if (pagesEl) {
+        pagesRenderId++;
+        pagesEl.innerHTML = '';
+        pagesEl.classList.add('hidden');
+      }
       document.body.style.overflow = '';
     }
 
@@ -287,6 +346,10 @@
     modal.addEventListener('click', (e) => { if (e.target === modal) closeViewer(); });
     document.addEventListener('keydown', (e) => {
       if (modal.classList.contains('hidden')) return;
+      if (!canDownload && (e.ctrlKey || e.metaKey) && ['s', 'p'].includes(e.key.toLowerCase())) {
+        e.preventDefault();
+        return;
+      }
       if (e.key === 'Escape') closeViewer();
       if (inPlayMode && (e.key === 'ArrowRight' || e.key === 'PageDown')) goToPage(1);
       if (inPlayMode && (e.key === 'ArrowLeft' || e.key === 'PageUp')) goToPage(-1);

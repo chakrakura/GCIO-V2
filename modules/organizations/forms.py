@@ -9,7 +9,7 @@ from .models import Organization
 class OrganizationForm(forms.ModelForm):
     class Meta:
         model = Organization
-        fields = ['name', 'logo', 'email', 'phone', 'country', 'is_active', 'show_gcio_articles', 'custom_domain_enabled', 'theme']
+        fields = ['name', 'logo', 'email', 'phone', 'country', 'is_active', 'show_gcio_articles', 'allow_downloads', 'custom_domain_enabled', 'theme']
         widgets = {
             'name': forms.TextInput(attrs={'class': INPUT_CLASS, 'placeholder': 'Acme Capital Partners'}),
             'email': forms.EmailInput(attrs={'class': INPUT_CLASS, 'placeholder': 'contact@company.com'}),
@@ -17,6 +17,7 @@ class OrganizationForm(forms.ModelForm):
             'country': forms.Select(attrs={'class': 'hidden'}),
             'is_active': forms.CheckboxInput(attrs={'class': CHECKBOX_CLASS}),
             'show_gcio_articles': forms.CheckboxInput(attrs={'class': CHECKBOX_CLASS}),
+            'allow_downloads': forms.CheckboxInput(attrs={'class': CHECKBOX_CLASS}),
             'custom_domain_enabled': forms.CheckboxInput(attrs={'class': CHECKBOX_CLASS}),
             'theme': forms.RadioSelect,
         }

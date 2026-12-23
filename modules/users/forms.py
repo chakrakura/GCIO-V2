@@ -5,7 +5,7 @@ from django import forms
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.models import User
 
-from gcio.ui import INPUT_CLASS
+from gcio.ui import INPUT_CLASS, SELECT_CLASS
 from modules.organizations.models import Organization
 from modules.roles.models import Role
 
@@ -33,6 +33,11 @@ class UserForm(forms.Form):
     role = forms.ModelChoiceField(
         queryset=Role.objects.all().order_by('name'), empty_label='Select role', required=True,
         widget=forms.Select(attrs={'class': 'hidden'})
+    )
+    download_access = forms.ChoiceField(
+        choices=Profile.DOWNLOAD_ACCESS_CHOICES, initial=Profile.DOWNLOAD_INHERIT, required=False,
+        widget=forms.Select(attrs={'class': SELECT_CLASS}),
+        help_text='Client users only. Staff can always download.',
     )
 
     def __init__(self, *args, editing_user=None, **kwargs):
@@ -74,6 +79,7 @@ class UserForm(forms.Form):
 
         profile, _ = Profile.objects.get_or_create(user=user)
         profile.role = data['role']
+        profile.download_access = data.get('download_access') or Profile.DOWNLOAD_INHERIT
         if data.get('photo'):
             profile.photo = data['photo']
         profile.save()

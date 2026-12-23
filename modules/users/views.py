@@ -140,6 +140,7 @@ def user_edit(request, user_id):
             'email': target_user.email,
             'organizations': profile.organizations.all(),
             'role': profile.role,
+            'download_access': profile.download_access,
         }, editing_user=target_user)
 
     return render(request, 'users/user_form.html', {

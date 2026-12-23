@@ -135,6 +135,13 @@
             </div>
             {% if form.role.errors %}<div class="text-red-700 dark:text-red-400 text-[12.5px] mt-1.5">{{ form.role.errors }}</div>{% endif %}
           </div>
+
+          <div>
+            <label class="block text-[13px] font-semibold text-gray-700 dark:text-gray-300 mb-1.5" for="{{ form.download_access.id_for_label }}">File downloads</label>
+            {{ form.download_access }}
+            <div class="text-xs text-gray-500 dark:text-gray-400 mt-1.5">For client users: download report PDFs, presentations and attachments. "Same as organisation" follows the Allow Downloads setting of the user's organisation. Staff can always download.</div>
+            {% if form.download_access.errors %}<div class="text-red-700 dark:text-red-400 text-[12.5px] mt-1.5">{{ form.download_access.errors }}</div>{% endif %}
+          </div>
         </div>
 
         <!-- Action buttons -->

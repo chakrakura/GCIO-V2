@@ -27,6 +27,11 @@ class Organization(models.Model):
         max_length=20, choices=THEME_CHOICES, default=THEME_CLASSIC,
         help_text="Client portal design this organisation's users see.",
     )
+    allow_downloads = models.BooleanField(
+        default=True,
+        help_text='Let client users of this organisation download report files (PDFs, presentations, attachments). '
+                  'Individual users can be allowed or blocked on their user page.',
+    )
     custom_domain_enabled = models.BooleanField(
         default=False,
         help_text='Serve the portal on this organisation\'s own domain. Placeholder: not wired up yet.',

@@ -1030,6 +1030,11 @@ def client_toggle_save(request, report_id):
     return JsonResponse({'saved': created})
 
 
+def _can_download_files(user):
+    profile = getattr(user, 'profile', None)
+    return profile.can_download_files() if profile else False
+
+
 def _report_reader_file(report):
     """File shown in the reader: article attachment for text, content file otherwise."""
     if report.content_type == Report.CONTENT_TEXT:
@@ -1039,7 +1044,7 @@ def _report_reader_file(report):
     return report.file_upload or None
 
 
-def _report_reader_context(report, *, saved_report_ids=None, is_home_preview=False):
+def _report_reader_context(report, *, saved_report_ids=None, is_home_preview=False, can_download=True):
     """Shared article / PDF / presentation payload for the client reader and Home preview."""
     source_file = _report_reader_file(report)
     file_name = source_file.name.lower() if source_file else ''
@@ -1067,6 +1072,9 @@ def _report_reader_context(report, *, saved_report_ids=None, is_home_preview=Fal
         'attached_file_name': Path(source_file.name).name if source_file else '',
         'saved_report_ids': set() if saved_report_ids is None else saved_report_ids,
         'is_home_preview': is_home_preview,
+        # Whether to show Download buttons. Staff previews always can; clients follow
+        # their organisation's Allow Downloads setting and any per-user override.
+        'can_download': can_download,
         'base_template': (
             'console/base.html' if is_home_preview else 'client_portal/base_client.html'
         ),
@@ -1082,7 +1090,11 @@ def client_report_detail(request, report_id):
     return render(
         request,
         'client_portal/report_detail.html',
-        _report_reader_context(report, saved_report_ids=_saved_report_ids(request.user)),
+        _report_reader_context(
+            report,
+            saved_report_ids=_saved_report_ids(request.user),
+            can_download=_can_download_files(request.user),
+        ),
     )
 
 

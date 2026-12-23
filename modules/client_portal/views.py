@@ -20,6 +20,7 @@ from pypdf.errors import PdfReadError
 
 from modules.home_page_settings.models import HomePageSettings, TOP_NOTES_DEFAULT
 from modules.market_data.models import MarketInstrument
+from modules.organizations.models import Organization
 from modules.reports.models import Report, SavedReport
 from modules.taxonomy.models import AssetClass, CountryRegion, PublicationType, ReportTag
 
@@ -360,14 +361,96 @@ def assemble_home_context(request, reports_qs, home_url_name='client_home', is_h
     }, None
 
 
+def _portal_theme(user):
+    """The portal theme of the user's organisation. A user in several organisations gets
+    the theme of the first active one by name; no organisation means the default theme."""
+    profile = getattr(user, 'profile', None)
+    org = profile.organizations.filter(is_active=True).order_by('name').first() if profile else None
+    return org.theme if org else Organization.THEME_CLASSIC
+
+
+# How many of the latest reports of each type the Editorial home shows.
+EDITORIAL_DAILY_LIMIT = 4
+EDITORIAL_WEEKLY_LIMIT = 2
+EDITORIAL_MONTHLY_LIMIT = 3
+EDITORIAL_QUARTERLY_LIMIT = 2
+EDITORIAL_ANNUAL_LIMIT = 1
+EDITORIAL_SPECIAL_LIMIT = 4
+EDITORIAL_SPECIAL_BLURB = 'Research published outside the regular calendar, when events move faster than the schedule.'
+
+
+def _decorate(reports):
+    for report in reports:
+        report.reading_minutes = _estimated_reading_minutes(report)
+        report.dot_color = _dot_color(report.publication_type)
+        report.label_color = report.dot_color.replace('bg-', 'text-').replace('-500', '-600').replace('-400', '-500')
+        if report.published_at:
+            report.quarter = (timezone.localtime(report.published_at).month - 1) // 3 + 1
+    return reports
+
+
+def _editorial_home_context(request, reports_qs, home_settings):
+    """Data for the Editorial (3b) home page, built from the same visible reports as Classic."""
+    asset_class_filters = [ac for ac in AssetClass.objects.filter(is_active=True) if ac.show_on_home]
+    selected_asset_class = request.GET.get('asset_class', '').strip()
+    if selected_asset_class.isdigit():
+        reports_qs = reports_qs.filter(asset_classes__id=int(selected_asset_class)).distinct()
+    else:
+        selected_asset_class = ''
+    reports_qs = reports_qs.prefetch_related('asset_classes')
+
+    def by_slug(slugs, limit):
+        return _decorate(list(reports_qs.filter(publication_type__slug__in=slugs)[:limit]))
+
+    special_type = PublicationType.objects.filter(slug='special-report', is_active=True).first()
+    special_reports = by_slug(['special-report'], EDITORIAL_SPECIAL_LIMIT) if (
+        special_type and home_settings.show_special_reports
+    ) else []
+
+    # This week: the latest Daily Notes and Weekly Insights, newest first, grouped by day.
+    this_week = []
+    if home_settings.show_latest_research:
+        this_week += by_slug(['daily-note'], EDITORIAL_DAILY_LIMIT)
+    if home_settings.show_weekly_notes:
+        this_week += by_slug(['weekly-insight'], EDITORIAL_WEEKLY_LIMIT)
+    this_week.sort(key=lambda r: (r.published_at is not None, r.published_at or timezone.now()), reverse=True)
+    this_week_days = []
+    for report in this_week:
+        day = timezone.localtime(report.published_at).date() if report.published_at else None
+        if not this_week_days or this_week_days[-1]['day'] != day:
+            this_week_days.append({'day': day, 'reports': []})
+        this_week_days[-1]['reports'].append(report)
+
+    annual = by_slug(['annual-outlook'], EDITORIAL_ANNUAL_LIMIT) if home_settings.show_annual_notes else []
+    quarterly = by_slug(['quarterly-review'], EDITORIAL_QUARTERLY_LIMIT) if home_settings.show_quarterly_notes else []
+    monthly = by_slug(['monthly-digest'], EDITORIAL_MONTHLY_LIMIT) if home_settings.show_monthly_notes else []
+
+    return {
+        'asset_class_filters': asset_class_filters,
+        'selected_asset_class': selected_asset_class,
+        'special_type': special_type,
+        'special_blurb': (special_type.description if special_type and special_type.description else EDITORIAL_SPECIAL_BLURB),
+        'special_reports': special_reports,
+        'this_week_days': this_week_days,
+        'annual': annual[0] if annual else None,
+        'quarterly': quarterly,
+        'monthly': monthly,
+        'saved_report_ids': _saved_report_ids(request.user),
+    }
+
+
 @login_required
 def client_home(request):
     if not _is_client_role(request.user):
         return redirect('dashboard')
 
-    context, ajax_response = assemble_home_context(request, _client_reports_current(request.user))
-    if ajax_response:
-        return ajax_response
+    theme = _portal_theme(request.user)
+    if theme == Organization.THEME_EDITORIAL:
+        context = _editorial_home_context(request, _client_reports_current(request.user), HomePageSettings.load())
+    else:
+        context, ajax_response = assemble_home_context(request, _client_reports_current(request.user))
+        if ajax_response:
+            return ajax_response
 
     new_since_login = 0
     previous_login_raw = request.session.get('previous_login')
@@ -381,7 +464,8 @@ def client_home(request):
         'new_since_login': new_since_login,
         'greeting': _home_greeting(),
     })
-    return render(request, 'client_portal/home.html', context)
+    template = 'client_portal/home_editorial.html' if theme == Organization.THEME_EDITORIAL else 'client_portal/home.html'
+    return render(request, template, context)
 
 
 SORT_OPTIONS = {

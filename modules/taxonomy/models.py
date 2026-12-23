@@ -49,10 +49,13 @@ class PublicationType(TaxonomyTerm):
         max_length=100, blank=True, help_text='How often it publishes, e.g. "Every trading day". Optional.'
     )
     description = models.TextField(blank=True, help_text='Shown on the series page header. Optional.')
+    sort_order = models.PositiveSmallIntegerField(
+        default=100, help_text='Lower numbers are listed first (Daily, Weekly, Monthly, ...).'
+    )
 
     class Meta:
         db_table = 'taxonomy_publication_type'
-        ordering = ['name']
+        ordering = ['sort_order', 'name']
 
     def display_name(self):
         return self.series_name or self.name

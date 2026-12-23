@@ -102,11 +102,6 @@
         Tagged Insights
       </a>
 
-      <a href="{% url 'client_saved_reports' %}" class="nav-item flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium mb-0.5 {% if active_nav == 'saved' %}bg-blue-50 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-semibold border border-blue-100 dark:border-blue-800{% else %}text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700{% endif %}">
-        <svg class="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21 12 16l-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
-        Saved Reports
-      </a>
-
       <a href="{% url 'client_archive' %}" class="nav-item flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium mb-0.5 {% if active_nav == 'archive' %}bg-blue-50 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 font-semibold border border-blue-100 dark:border-blue-800{% else %}text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700{% endif %}">
         <span class="flex items-center gap-2.5">
           <svg class="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>
@@ -165,6 +160,10 @@
             <a href="{% url 'profile' %}" class="flex items-center gap-2.5 px-3.5 py-2.5 text-[13.5px] text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">
               <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
               Edit profile
+            </a>
+            <a href="{% url 'client_saved_reports' %}" class="flex items-center gap-2.5 px-3.5 py-2.5 text-[13.5px] {% if active_nav == 'saved' %}text-blue-800 dark:text-blue-300 font-semibold bg-blue-50 dark:bg-blue-900/30{% else %}text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700{% endif %}">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21 12 16l-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              Saved Reports
             </a>
             <form method="post" action="{% url 'logout' %}">
               {% csrf_token %}

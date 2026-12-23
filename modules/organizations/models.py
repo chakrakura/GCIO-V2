@@ -3,6 +3,13 @@ from django.utils.text import slugify
 
 
 class Organization(models.Model):
+    THEME_CLASSIC = 'classic'
+    THEME_EDITORIAL = 'editorial'
+    THEME_CHOICES = [
+        (THEME_CLASSIC, 'Classic'),
+        (THEME_EDITORIAL, 'Editorial'),
+    ]
+
     name = models.CharField(max_length=200, unique=True)
     slug = models.SlugField(max_length=220, unique=True, blank=True)
     logo = models.ImageField(upload_to='organizations/logos/', blank=True, null=True)
@@ -15,6 +22,10 @@ class Organization(models.Model):
     show_gcio_articles = models.BooleanField(
         default=True,
         help_text='Show GCIO articles published to all users. When off, members only see articles assigned to this organisation.',
+    )
+    theme = models.CharField(
+        max_length=20, choices=THEME_CHOICES, default=THEME_CLASSIC,
+        help_text="Client portal design this organisation's users see.",
     )
     custom_domain_enabled = models.BooleanField(
         default=False,

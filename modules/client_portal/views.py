@@ -369,11 +369,13 @@ def _portal_theme(user):
     return org.theme if org else Organization.THEME_CLASSIC
 
 
-EDITORIAL_THIS_WEEK_SLUGS = ('daily-note', 'weekly-insight')
-EDITORIAL_THIS_WEEK_LIMIT = 8
+# How many of the latest reports of each type the Editorial home shows.
+EDITORIAL_DAILY_LIMIT = 4
+EDITORIAL_WEEKLY_LIMIT = 2
+EDITORIAL_MONTHLY_LIMIT = 3
+EDITORIAL_QUARTERLY_LIMIT = 2
+EDITORIAL_ANNUAL_LIMIT = 1
 EDITORIAL_SPECIAL_LIMIT = 4
-EDITORIAL_TRENDING_LIMIT = 6
-EDITORIAL_TRENDING_WINDOW = timedelta(days=30)
 EDITORIAL_SPECIAL_BLURB = 'Research published outside the regular calendar, when events move faster than the schedule.'
 
 
@@ -397,65 +399,35 @@ def _editorial_home_context(request, reports_qs, home_settings):
         selected_asset_class = ''
     reports_qs = reports_qs.prefetch_related('asset_classes')
 
-    # Lead: the newest featured report, then the next two featured (or simply the newest).
-    lead_pool = list(reports_qs.filter(is_featured=True)[:3]) or list(reports_qs[:3])
-    lead = lead_pool[0] if lead_pool and home_settings.show_featured_research else None
-    secondary = lead_pool[1:3] if lead else []
-    shown_ids = {r.id for r in lead_pool[:3]} if lead else set()
-    _decorate(lead_pool)
-
     def by_slug(slugs, limit):
-        return _decorate(list(
-            reports_qs.filter(publication_type__slug__in=slugs).exclude(id__in=shown_ids)[:limit]
-        ))
+        return _decorate(list(reports_qs.filter(publication_type__slug__in=slugs)[:limit]))
 
     special_type = PublicationType.objects.filter(slug='special-report', is_active=True).first()
     special_reports = by_slug(['special-report'], EDITORIAL_SPECIAL_LIMIT) if (
         special_type and home_settings.show_special_reports
     ) else []
 
-    this_week_slugs = [
-        slug for slug, flag in zip(EDITORIAL_THIS_WEEK_SLUGS, (home_settings.show_latest_research, home_settings.show_weekly_notes))
-        if flag
-    ]
+    # This week: the latest Daily Notes and Weekly Insights, newest first, grouped by day.
+    this_week = []
+    if home_settings.show_latest_research:
+        this_week += by_slug(['daily-note'], EDITORIAL_DAILY_LIMIT)
+    if home_settings.show_weekly_notes:
+        this_week += by_slug(['weekly-insight'], EDITORIAL_WEEKLY_LIMIT)
+    this_week.sort(key=lambda r: (r.published_at is not None, r.published_at or timezone.now()), reverse=True)
     this_week_days = []
-    for report in by_slug(this_week_slugs, EDITORIAL_THIS_WEEK_LIMIT) if this_week_slugs else []:
+    for report in this_week:
         day = timezone.localtime(report.published_at).date() if report.published_at else None
         if not this_week_days or this_week_days[-1]['day'] != day:
             this_week_days.append({'day': day, 'reports': []})
         this_week_days[-1]['reports'].append(report)
 
-    annual = by_slug(['annual-outlook'], 1) if home_settings.show_annual_notes else []
-    quarterly = by_slug(['quarterly-review'], home_settings.top_notes_for_toggle('show_quarterly_notes')) if home_settings.show_quarterly_notes else []
-    monthly = by_slug(['monthly-digest'], home_settings.top_notes_for_toggle('show_monthly_notes')) if home_settings.show_monthly_notes else []
-
-    saved_ids = _saved_report_ids(request.user)
-    saved_for_later = _decorate(list(
-        reports_qs.filter(id__in=saved_ids).order_by('-saved_by__created_at')[:2]
-    )) if saved_ids else []
-
-    visible_ids = list(reports_qs.values_list('id', flat=True))
-
-    def tag_counts(since=None):
-        report_filter = Q(reports__id__in=visible_ids)
-        if since:
-            report_filter &= Q(reports__published_at__gte=since)
-        return list(ReportTag.objects.filter(is_active=True).annotate(
-            piece_count=Count('reports', filter=report_filter, distinct=True),
-        ).filter(piece_count__gt=0).order_by('-piece_count', 'name')[:EDITORIAL_TRENDING_LIMIT])
-
-    # Last 30 days when there is enough recent tagging, otherwise the whole visible window.
-    trending = tag_counts(timezone.now() - EDITORIAL_TRENDING_WINDOW)
-    trending_is_recent = bool(trending)
-    if not trending:
-        trending = tag_counts()
+    annual = by_slug(['annual-outlook'], EDITORIAL_ANNUAL_LIMIT) if home_settings.show_annual_notes else []
+    quarterly = by_slug(['quarterly-review'], EDITORIAL_QUARTERLY_LIMIT) if home_settings.show_quarterly_notes else []
+    monthly = by_slug(['monthly-digest'], EDITORIAL_MONTHLY_LIMIT) if home_settings.show_monthly_notes else []
 
     return {
         'asset_class_filters': asset_class_filters,
         'selected_asset_class': selected_asset_class,
-        'lead': lead,
-        'secondary': secondary,
-        'hero_chart': _build_hero_chart() if lead else None,
         'special_type': special_type,
         'special_blurb': (special_type.description if special_type and special_type.description else EDITORIAL_SPECIAL_BLURB),
         'special_reports': special_reports,
@@ -463,10 +435,7 @@ def _editorial_home_context(request, reports_qs, home_settings):
         'annual': annual[0] if annual else None,
         'quarterly': quarterly,
         'monthly': monthly,
-        'saved_for_later': saved_for_later,
-        'trending_topics': trending,
-        'trending_is_recent': trending_is_recent,
-        'saved_report_ids': saved_ids,
+        'saved_report_ids': _saved_report_ids(request.user),
     }
 
 

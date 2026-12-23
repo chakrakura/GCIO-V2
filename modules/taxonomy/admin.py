@@ -16,6 +16,8 @@ class CountryRegionAdmin(admin.ModelAdmin):
 @admin.register(PublicationType)
 class PublicationTypeAdmin(admin.ModelAdmin):
     search_fields = ('name',)
+    list_display = ('name', 'sort_order', 'is_active')
+    list_editable = ('sort_order',)
 
 
 @admin.register(ReportTag)

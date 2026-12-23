@@ -27,7 +27,9 @@ urlpatterns = [
     path('organizations/', include('modules.organizations.urls')),
     path('taxonomy/', include('modules.taxonomy.urls')),
     path('reports/', include('modules.reports.urls')),
-    path('ai-integration/', include('modules.ai_integration.urls')),
+    # AI Integration settings page switched off for now (menu link is also hidden in
+    # templates/console/base.html). Uncomment to bring it back.
+    # path('ai-integration/', include('modules.ai_integration.urls')),
     path('home-page-settings/', include('modules.home_page_settings.urls')),
     path('market-data/', include('modules.market_data.urls')),
     path('portal/', include('modules.client_portal.urls')),
